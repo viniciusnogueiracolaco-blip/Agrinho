@@ -1,0 +1,823 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agroforte — Futuro Sustentável (p5.js)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,700;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; background: #f5f0e8; font-family: 'Plus Jakarta Sans', sans-serif; }
+    canvas { display: block; }
+
+    #form-overlay {
+      position: fixed;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 200;
+      pointer-events: auto;
+    }
+    #form-overlay label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #1a1a1a;
+      margin-bottom: -4px;
+    }
+    #form-overlay input,
+    #form-overlay textarea {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13px;
+      padding: 9px 12px;
+      border: 1.5px solid #d4c9b0;
+      border-radius: 8px;
+      background: #fff;
+      color: #1a1a1a;
+      outline: none;
+      width: 100%;
+      transition: border-color 0.2s;
+    }
+    #form-overlay textarea { resize: none; height: 72px; }
+    #form-overlay input:focus,
+    #form-overlay textarea:focus { border-color: #3d6b35; }
+    #submit-btn {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 12px;
+      background: #3d6b35;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 4px;
+      transition: background 0.2s;
+    }
+    #submit-btn:hover { background: #2d5225; }
+    #success-msg {
+      display: none;
+      font-size: 13px;
+      color: #3d6b35;
+      text-align: center;
+      padding: 8px;
+      background: #e8f0e6;
+      border-radius: 8px;
+      border: 1px solid #3d6b3540;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="form-overlay">
+    <label for="inp-name">Seu Nome</label>
+    <input id="inp-name" type="text" placeholder="Como podemos te chamar?" />
+    <label for="inp-email">E-mail</label>
+    <input id="inp-email" type="email" placeholder="seu@email.com" />
+    <label for="inp-msg">Mensagem</label>
+    <textarea id="inp-msg" placeholder="Conte sobre sua relacao com o agronegocio..."></textarea>
+    <button id="submit-btn" onclick="submitForm()">Quero Fazer Parte</button>
+    <div id="success-msg">Mensagem enviada! Entraremos em contato em breve.</div>
+  </div>
+
+  <script>
+    // ─── Global scroll state ───────────────────────────────────
+    let scrollY = 0;
+    let targetScrollY = 0;
+    const TOTAL_HEIGHT = 4500;
+    const NAV_H = 72;
+
+    // ─── Section virtual Y positions ──────────────────────────
+    const SEC = {
+      hero:     0,
+      praticas: 680,
+      stats:    2760,
+      historias:3000,
+      participe:3640,
+      footer:   4300,
+    };
+
+    // ─── Colors ───────────────────────────────────────────────
+    const BG       = '#f5f0e8';
+    const CARD_BG  = '#ede8dc';
+    const PRIMARY  = '#3d6b35';
+    const P_DARK   = '#2d5225';
+    const SECONDARY= '#c9a227';
+    const ACCENT   = '#8b6914';
+    const TEXT     = '#1a1a1a';
+    const MUTED    = '#6b6b6b';
+    const WHITE    = '#ffffff';
+    const BLUE     = '#2d7dd2';
+
+    // ─── Images ────────────────────────────────────────────────
+    let heroImg, regenImg, solarImg, irrigImg, aerialImg;
+    let imagesReady = 0;
+
+    // ─── Nav click regions ─────────────────────────────────────
+    let navButtons = [];
+    let heroButtons = [];
+
+    // ─── Form submit ──────────────────────────────────────────
+    function submitForm() {
+      const n = document.getElementById('inp-name').value.trim();
+      const e = document.getElementById('inp-email').value.trim();
+      const m = document.getElementById('inp-msg').value.trim();
+      if (!n || !e || !m) { alert('Por favor, preencha todos os campos.'); return; }
+      document.getElementById('inp-name').value = '';
+      document.getElementById('inp-email').value = '';
+      document.getElementById('inp-msg').value = '';
+      const s = document.getElementById('success-msg');
+      s.style.display = 'block';
+      setTimeout(() => s.style.display = 'none', 4000);
+    }
+
+    // ─── p5 sketch ────────────────────────────────────────────
+    new p5(function(p) {
+
+      // ── preload images ──────────────────────────────────────
+      p.preload = function() {
+        const ok = () => imagesReady++;
+        const fail = () => imagesReady++;
+        heroImg   = p.loadImage('https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1600&q=80', ok, fail);
+        regenImg  = p.loadImage('https://images.unsplash.com/photo-1416879595882-3373a0480b5b?w=800&q=80', ok, fail);
+        solarImg  = p.loadImage('https://images.unsplash.com/photo-1509391366360-2e959784a276?w=800&q=80', ok, fail);
+        irrigImg  = p.loadImage('https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=800&q=80', ok, fail);
+        aerialImg = p.loadImage('https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=1600&q=80', ok, fail);
+      };
+
+      // ── setup ───────────────────────────────────────────────
+      p.setup = function() {
+        let cnv = p.createCanvas(p.windowWidth, p.windowHeight);
+        cnv.style('display', 'block');
+        p.textFont('Plus Jakarta Sans');
+        updateFormOverlay();
+      };
+
+      p.windowResized = function() {
+        p.resizeCanvas(p.windowWidth, p.windowHeight);
+        updateFormOverlay();
+      };
+
+      // ── draw loop ────────────────────────────────────────────
+      p.draw = function() {
+        scrollY = p.lerp(scrollY, targetScrollY, 0.12);
+        p.background(BG);
+        drawHero();
+        drawPractices();
+        drawStats();
+        drawStories();
+        drawCTA();
+        drawFooter();
+        drawNav();       // nav on top
+        drawScrollbar();
+        updateFormOverlay();
+      };
+
+      // ── scroll ───────────────────────────────────────────────
+      p.mouseWheel = function(e) {
+        targetScrollY = p.constrain(targetScrollY + e.delta, 0, TOTAL_HEIGHT - p.height);
+        return false;
+      };
+
+      p.mousePressed = function() {
+        checkNavClicks();
+        checkHeroClicks();
+      };
+
+      // ──────────────────────────────────────────────────────────
+      // SECTION HELPERS
+      // ──────────────────────────────────────────────────────────
+
+      function sv(vy) { return vy - scrollY + NAV_H; } // virtual → screen Y
+
+      function inView(sy, h) { return sy + h > 0 && sy < p.height; }
+
+      // ──────────────────────────────────────────────────────────
+      // NAV
+      // ──────────────────────────────────────────────────────────
+      function drawNav() {
+        navButtons = [];
+
+        // frosted background
+        p.fill(245, 240, 232, 230);
+        p.noStroke();
+        p.rect(0, 0, p.width, NAV_H);
+        p.fill(0, 0, 0, 18);
+        p.rect(0, NAV_H - 1, p.width, 1);
+
+        // Logo
+        p.fill(PRIMARY);
+        drawLeaf(42, 36, 16);
+        p.textFont('Fraunces');
+        p.textSize(22);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.LEFT, p.CENTER);
+        p.text('Agroforte', 62, 37);
+
+        // Links
+        const links = [
+          { label: 'A Essencia',  sec: 'hero' },
+          { label: 'Praticas',    sec: 'praticas' },
+          { label: 'Historias',   sec: 'historias' },
+        ];
+        let lx = p.width - 380;
+        for (let l of links) {
+          p.fill(TEXT);
+          p.textFont('Plus Jakarta Sans');
+          p.textSize(13);
+          p.textStyle(p.NORMAL);
+          p.textAlign(p.CENTER, p.CENTER);
+          p.text(l.label, lx, 36);
+          navButtons.push({ x: lx - 48, y: 0, w: 96, h: NAV_H, sec: l.sec });
+          lx += 100;
+        }
+
+        // CTA button
+        let bx = p.width - 60, by = 19, bw = 116, bh = 34;
+        p.fill(PRIMARY);
+        p.rect(bx - bw + 2, by, bw, bh, 8);
+        p.fill(WHITE);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(13);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.CENTER, p.CENTER);
+        p.text('Faca Parte', bx - bw / 2 + 2, by + bh / 2);
+        navButtons.push({ x: bx - bw + 2, y: by, w: bw, h: bh, sec: 'participe' });
+      }
+
+      function checkNavClicks() {
+        for (let b of navButtons) {
+          if (hit(b)) {
+            targetScrollY = p.constrain(SEC[b.sec] - 10, 0, TOTAL_HEIGHT - p.height);
+          }
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // HERO  (virtual y = 0, h = 680)
+      // ──────────────────────────────────────────────────────────
+      function drawHero() {
+        let sy = sv(0), h = 680;
+        if (!inView(sy, h)) return;
+        heroButtons = [];
+
+        // background image
+        if (heroImg) {
+          p.image(heroImg, 0, sy, p.width, h);
+        } else {
+          p.fill('#5a7a40'); p.rect(0, sy, p.width, h);
+        }
+
+        // gradient overlay left→transparent
+        let ctx = p.drawingContext;
+        let g = ctx.createLinearGradient(0, 0, p.width * 0.75, 0);
+        g.addColorStop(0,    'rgba(245,240,232,0.97)');
+        g.addColorStop(0.5,  'rgba(245,240,232,0.82)');
+        g.addColorStop(1,    'rgba(245,240,232,0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, sy, p.width, h);
+
+        let mx = p.width > 900 ? 80 : 28;
+        let fs = p.width > 900 ? 62 : 40;
+        let cy = sy + h / 2 - 60;
+
+        // Headline line 1: "O futuro"
+        p.noStroke();
+        p.fill(TEXT);
+        p.textFont('Fraunces');
+        p.textSize(fs);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.LEFT, p.TOP);
+        p.textLeading(fs * 1.15);
+        p.text('O futuro', mx, cy - fs * 1.6);
+
+        // "Sustentavel" in green italic (same line continuation)
+        let w1 = p.textWidth('O futuro ');
+        p.fill(PRIMARY);
+        p.textStyle(p.ITALIC);
+        p.text('Sustentavel', mx + w1, cy - fs * 1.6);
+
+        // Headline line 2
+        p.fill(TEXT);
+        p.textStyle(p.BOLD);
+        p.text('brota da nossa terra.', mx, cy - fs * 0.4);
+
+        // Subtext
+        p.fill(TEXT);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(p.width > 900 ? 16 : 14);
+        p.textStyle(p.NORMAL);
+        p.textLeading(26);
+        p.text(
+          'Acreditamos que o campo nao precisa escolher entre produzir e\npreservar. Agroforte e o movimento de quem entende que o cuidado\ncom o solo de hoje e a garantia da colheita de amanha.',
+          mx, cy + fs * 0.9
+        );
+
+        // Button 1
+        let b1x = mx, b1y = cy + fs * 0.9 + 90, b1w = 240, b1h = 50;
+        p.fill(PRIMARY);
+        p.noStroke();
+        p.rect(b1x, b1y, b1w, b1h, 10);
+        p.fill(WHITE);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(14);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.CENTER, p.CENTER);
+        p.text('Conheca nossas praticas  ->', b1x + b1w / 2, b1y + b1h / 2);
+        heroButtons.push({ x: b1x, y: b1y, w: b1w, h: b1h, sec: 'praticas' });
+
+        // Button 2
+        let b2x = b1x + b1w + 14, b2y = b1y;
+        p.noFill();
+        p.stroke(PRIMARY);
+        p.strokeWeight(1.5);
+        p.rect(b2x, b2y, 210, b1h, 10);
+        p.noStroke();
+        p.fill(PRIMARY);
+        p.textSize(14);
+        p.textStyle(p.NORMAL);
+        p.text('Junte-se ao movimento', b2x + 105, b2y + b1h / 2);
+        heroButtons.push({ x: b2x, y: b2y, w: 210, h: b1h, sec: 'participe' });
+      }
+
+      function checkHeroClicks() {
+        for (let b of heroButtons) {
+          if (hit(b)) {
+            targetScrollY = p.constrain(SEC[b.sec] - 10, 0, TOTAL_HEIGHT - p.height);
+          }
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // PRACTICES  (virtual y = 680, h = 2080)
+      // ──────────────────────────────────────────────────────────
+      function drawPractices() {
+        let sy = sv(SEC.praticas), h = 2080;
+        if (!inView(sy, h)) return;
+
+        p.fill(CARD_BG); p.noStroke(); p.rect(0, sy, p.width, h);
+
+        // Section header
+        p.fill(TEXT);
+        p.textFont('Fraunces');
+        p.textSize(34);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.CENTER, p.TOP);
+        p.noStroke();
+        p.text('Inovacao e Respeito a Natureza', p.width / 2, sy + 70);
+
+        p.fill(MUTED);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(15);
+        p.textStyle(p.NORMAL);
+        p.textLeading(24);
+        p.text(
+          'A verdadeira riqueza do Brasil e a sua capacidade de regenerar.\nProdutores de todo o pais aliam tecnologia e sabedoria ancestral.',
+          p.width / 2, sy + 118
+        );
+
+        // 3 practice blocks
+        const pracs = [
+          {
+            icon: 'leaf', iconColor: PRIMARY,
+            title: 'Agricultura Regenerativa',
+            body: 'Nao se trata apenas de causar menos impacto, mas de recuperar o que foi perdido. Atraves de culturas de cobertura, rotacao de culturas e respeito a biodiversidade local, nossos produtores devolvem vida ao solo brasileiro.',
+            bullets: ['Aumento da biodiversidade do solo', 'Maior retencao de agua e nutrientes', 'Sequestro natural de carbono'],
+            img: regenImg, imgRight: true,
+          },
+          {
+            icon: 'sun', iconColor: SECONDARY,
+            title: 'Energia Renovavel no Campo',
+            body: 'O sol e o vento que fazem nossas colheitas crescerem tambem alimentam nossas operacoes. A independencia energetica transforma propriedades rurais em modelos de eficiencia e economia sustentavel.',
+            bullets: ['Energia solar e eolica rural', 'Reducao de custos operacionais', 'Fazenda autossuficiente em energia'],
+            img: solarImg, imgRight: false,
+          },
+          {
+            icon: 'drop', iconColor: BLUE,
+            title: 'Uso Consciente dos Recursos',
+            body: 'Agua e vida. Atraves de sistemas de irrigacao de precisao, monitoramento climatico e rastreabilidade completa, garantimos que cada gota conte e que a terra receba apenas o que necessita.',
+            bullets: ['Irrigacao de precisao', 'Monitoramento climatico em tempo real', 'Rastreabilidade completa da producao'],
+            img: irrigImg, imgRight: true,
+          },
+        ];
+
+        let py = sy + 210;
+        for (let prac of pracs) {
+          drawPracticeBlock(prac, py);
+          py += 580;
+        }
+      }
+
+      function drawPracticeBlock(prac, py) {
+        let mg   = p.width > 900 ? 80 : 24;
+        let gap  = 40;
+        let cw   = (p.width - mg * 2 - gap) / 2;
+        let imgH = 360;
+
+        let imgX = prac.imgRight ? mg + cw + gap : mg;
+        let txtX = prac.imgRight ? mg : mg + cw + gap;
+
+        // ── image ──
+        p.fill('#b8c9a8'); p.noStroke(); p.rect(imgX, py, cw, imgH, 16);
+        if (prac.img) {
+          let ctx = p.drawingContext;
+          ctx.save();
+          ctx.beginPath();
+          roundRectPath(ctx, imgX, py, cw, imgH, 16);
+          ctx.clip();
+          p.image(prac.img, imgX, py, cw, imgH);
+          // dark bottom gradient
+          let g = ctx.createLinearGradient(0, py + imgH * 0.55, 0, py + imgH);
+          g.addColorStop(0, 'rgba(0,0,0,0)');
+          g.addColorStop(1, 'rgba(0,0,0,0.38)');
+          ctx.fillStyle = g;
+          ctx.fillRect(imgX, py, cw, imgH);
+          ctx.restore();
+        }
+
+        // ── icon circle ──
+        p.noStroke();
+        p.fill(prac.iconColor + '28');
+        p.circle(txtX + 24, py + 24, 48);
+        p.fill(prac.iconColor);
+        if (prac.icon === 'leaf') drawLeaf(txtX + 24, py + 24, 13);
+        else if (prac.icon === 'sun') drawSun(txtX + 24, py + 24, 11);
+        else drawDrop(txtX + 24, py + 24, 11);
+
+        // ── title ──
+        p.fill(TEXT);
+        p.textFont('Fraunces');
+        p.textSize(26);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.LEFT, p.TOP);
+        p.text(prac.title, txtX + 60, py + 9);
+
+        // ── body ──
+        p.fill(MUTED);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(14);
+        p.textStyle(p.NORMAL);
+        p.textLeading(22);
+        p.text(prac.body, txtX, py + 68, cw, 130);
+
+        // ── bullets ──
+        for (let i = 0; i < prac.bullets.length; i++) {
+          let by = py + 210 + i * 36;
+          p.fill(SECONDARY);
+          p.noStroke();
+          p.circle(txtX + 8, by + 8, 10);
+          p.fill(TEXT + 'cc');
+          p.textFont('Plus Jakarta Sans');
+          p.textSize(14);
+          p.textStyle(p.BOLD);
+          p.textAlign(p.LEFT, p.CENTER);
+          p.text(prac.bullets[i], txtX + 22, by + 8);
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // STATS  (virtual y = SEC.stats, h = 240)
+      // ──────────────────────────────────────────────────────────
+      function drawStats() {
+        let sy = sv(SEC.stats), h = 240;
+        if (!inView(sy, h)) return;
+
+        p.fill(PRIMARY); p.noStroke(); p.rect(0, sy, p.width, h);
+
+        const stats = [
+          { num: '40%', label: 'Menos uso de agua com\nirrigacao de precisao' },
+          { num: '2x',  label: 'Mais produtividade em\nareas regeneradas' },
+          { num: '70%', label: 'Das propriedades com\npotencial solar' },
+        ];
+
+        let cw = p.width / 3;
+        for (let i = 0; i < stats.length; i++) {
+          let cx = cw * i + cw / 2;
+
+          // separator line
+          if (i > 0) {
+            p.fill(255, 255, 255, 35);
+            p.rect(cw * i, sy + 40, 1, 160);
+          }
+
+          p.fill(SECONDARY);
+          p.textFont('Fraunces');
+          p.textSize(54);
+          p.textStyle(p.BOLD);
+          p.textAlign(p.CENTER, p.CENTER);
+          p.noStroke();
+          p.text(stats[i].num, cx, sy + 90);
+
+          p.fill(255, 255, 255, 210);
+          p.textFont('Plus Jakarta Sans');
+          p.textSize(14);
+          p.textStyle(p.NORMAL);
+          p.textLeading(22);
+          p.text(stats[i].label, cx, sy + 165);
+        }
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // STORIES  (virtual y = SEC.historias, h = 640)
+      // ──────────────────────────────────────────────────────────
+      function drawStories() {
+        let sy = sv(SEC.historias), h = 640;
+        if (!inView(sy, h)) return;
+
+        p.fill(BG); p.noStroke(); p.rect(0, sy, p.width, h);
+
+        // Header
+        p.fill(TEXT);
+        p.textFont('Fraunces');
+        p.textSize(34);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.CENTER, p.TOP);
+        p.noStroke();
+        p.text('Vozes do Campo', p.width / 2, sy + 60);
+
+        p.fill(MUTED);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(15);
+        p.textStyle(p.NORMAL);
+        p.text('Quem faz a diferenca de sol a sol.', p.width / 2, sy + 106);
+
+        const cards = [
+          {
+            region: 'MATO GROSSO',
+            quote: '"Ha 5 anos comecei com a agricultura regenerativa. Hoje, o solo esta mais vivo e os custos cairam. A natureza trabalha ao nosso favor quando a respeitamos."',
+            name: 'Joao Mendes',
+            role: 'Produtor de Soja e Milho',
+          },
+          {
+            region: 'RIO GRANDE DO SUL',
+            quote: '"Instalamos paineis solares em 2020. A energia que abastece a sede vem inteiramente do sol. Inovacao e vida no campo andam juntas."',
+            name: 'Maria Souza',
+            role: 'Pecuarista Leiteira',
+          },
+          {
+            region: 'GOIAS',
+            quote: '"Com o manejo hidrico certificado e a reducao de agroquimicos, acessei mercados mais exigentes. Sustentabilidade e o melhor plano de negocios."',
+            name: 'Carlos Ribeiro',
+            role: 'Agricultor Familiar',
+          },
+        ];
+
+        let mg  = p.width > 900 ? 60 : 20;
+        let gap = 20;
+        let cw  = (p.width - mg * 2 - gap * 2) / 3;
+        let ch  = 330;
+        let cy  = sy + 155;
+
+        for (let i = 0; i < cards.length; i++) {
+          drawStoryCard(cards[i], mg + i * (cw + gap), cy, cw, ch);
+        }
+      }
+
+      function drawStoryCard(card, x, y, w, h) {
+        // shadow
+        let ctx = p.drawingContext;
+        ctx.shadowColor   = 'rgba(0,0,0,0.09)';
+        ctx.shadowBlur    = 22;
+        ctx.shadowOffsetY = 5;
+        p.fill(CARD_BG); p.noStroke();
+        p.rect(x, y, w, h, 14);
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+        // pin + region
+        p.fill(ACCENT);
+        p.noStroke();
+        p.circle(x + 22, y + 30, 9);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(10);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.LEFT, p.CENTER);
+        p.text(card.region, x + 32, y + 30);
+
+        // quote
+        p.fill(TEXT + 'bb');
+        p.textSize(13);
+        p.textStyle(p.ITALIC);
+        p.textAlign(p.LEFT, p.TOP);
+        p.textLeading(21);
+        p.text(card.quote, x + 18, y + 52, w - 36, 170);
+
+        // thin accent line
+        p.fill(PRIMARY + '55');
+        p.rect(x + 18, y + h - 74, 36, 2, 2);
+
+        // name + role
+        p.fill(TEXT);
+        p.textSize(14);
+        p.textStyle(p.BOLD);
+        p.text(card.name, x + 18, y + h - 60);
+
+        p.fill(MUTED);
+        p.textSize(12);
+        p.textStyle(p.NORMAL);
+        p.text(card.role, x + 18, y + h - 40);
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // CTA  (virtual y = SEC.participe, h = 660)
+      // ──────────────────────────────────────────────────────────
+      function drawCTA() {
+        let sy = sv(SEC.participe), h = 660;
+        if (!inView(sy, h)) return;
+
+        // bg image
+        if (aerialImg) {
+          p.image(aerialImg, 0, sy, p.width, h);
+        } else {
+          p.fill(P_DARK); p.rect(0, sy, p.width, h);
+        }
+
+        // dark green overlay
+        p.fill(45, 80, 38, 225);
+        p.noStroke();
+        p.rect(0, sy, p.width, h);
+
+        // Title
+        p.fill(WHITE);
+        p.textFont('Fraunces');
+        p.textSize(p.width > 900 ? 48 : 32);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.CENTER, p.TOP);
+        p.noStroke();
+        p.text('A Terra Nos Chama', p.width / 2, sy + 56);
+
+        // Subtitle
+        p.fill(255, 255, 255, 200);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(15);
+        p.textStyle(p.NORMAL);
+        p.textLeading(25);
+        p.text(
+          'Agroforte e mais do que producao — e cuidado com a terra,\nrespeito as pessoas e visao de futuro. Junte-se a nossa\ncomunidade e seja parte desta transformacao.',
+          p.width / 2, sy + 120
+        );
+
+        // Form card background
+        let cw  = p.min(400, p.width - 60);
+        let cx  = (p.width - cw) / 2;
+        let csy = sy + 225;
+        let ch  = 360;
+
+        let ctx = p.drawingContext;
+        ctx.shadowColor   = 'rgba(0,0,0,0.28)';
+        ctx.shadowBlur    = 40;
+        ctx.shadowOffsetY = 8;
+        p.fill(245, 240, 232, 248);
+        p.noStroke();
+        p.rect(cx, csy, cw, ch, 16);
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      }
+
+      // Form overlay (HTML inputs) positioning
+      function updateFormOverlay() {
+        let csy = sv(SEC.participe) + 225;
+        let cw  = Math.min(400, p.width - 60);
+        let cx  = (p.width - cw) / 2;
+
+        let overlay = document.getElementById('form-overlay');
+        overlay.style.left  = (cx + 22) + 'px';
+        overlay.style.top   = (csy + 14) + 'px';
+        overlay.style.width = (cw - 44) + 'px';
+
+        let visible = csy > NAV_H - 10 && csy < p.height - 100;
+        overlay.style.display = visible ? 'flex' : 'none';
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // FOOTER  (virtual y = SEC.footer, h = 200)
+      // ──────────────────────────────────────────────────────────
+      function drawFooter() {
+        let sy = sv(SEC.footer), h = 200;
+        if (!inView(sy, h)) return;
+
+        p.fill(TEXT); p.noStroke(); p.rect(0, sy, p.width, h);
+
+        // Logo
+        p.fill(SECONDARY);
+        drawLeaf(58, sy + 54, 15);
+        p.fill(WHITE);
+        p.textFont('Fraunces');
+        p.textSize(22);
+        p.textStyle(p.BOLD);
+        p.textAlign(p.LEFT, p.CENTER);
+        p.noStroke();
+        p.text('Agroforte', 78, sy + 55);
+
+        // Tagline
+        p.fill(255, 255, 255, 110);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(13);
+        p.textStyle(p.NORMAL);
+        p.textAlign(p.CENTER, p.CENTER);
+        p.text('Unindo o vigor do campo a responsabilidade com o amanha.', p.width / 2, sy + 55);
+
+        // Social circles
+        const labels = ['IG', 'FB', 'IN'];
+        for (let i = 0; i < labels.length; i++) {
+          let sx = p.width - 160 + i * 46;
+          p.fill(255, 255, 255, 28);
+          p.circle(sx, sy + 54, 36);
+          p.fill(255, 255, 255, 155);
+          p.textSize(11);
+          p.textStyle(p.BOLD);
+          p.textAlign(p.CENTER, p.CENTER);
+          p.text(labels[i], sx, sy + 55);
+        }
+
+        // Divider
+        p.fill(255, 255, 255, 18);
+        p.rect(40, sy + 88, p.width - 80, 1);
+
+        // Copyright
+        p.fill(255, 255, 255, 55);
+        p.textFont('Plus Jakarta Sans');
+        p.textSize(12);
+        p.textStyle(p.NORMAL);
+        p.textAlign(p.CENTER, p.CENTER);
+        p.text('© 2026 Agroforte. Todos os direitos reservados.', p.width / 2, sy + 130);
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // SCROLLBAR
+      // ──────────────────────────────────────────────────────────
+      function drawScrollbar() {
+        let barH = p.map(p.height, 0, TOTAL_HEIGHT, 0, p.height);
+        let barY = p.map(scrollY, 0, TOTAL_HEIGHT - p.height, 0, p.height - barH);
+        p.fill(PRIMARY + '66');
+        p.noStroke();
+        p.rect(p.width - 5, barY, 4, barH, 4);
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // ICON HELPERS
+      // ──────────────────────────────────────────────────────────
+      function drawLeaf(x, y, s) {
+        p.noStroke();
+        p.push();
+        p.translate(x, y);
+        p.beginShape();
+        p.vertex(0, -s);
+        p.bezierVertex( s * 0.85, -s * 0.5,  s * 0.85,  s * 0.5, 0,  s * 0.3);
+        p.bezierVertex(-s * 0.45,  s * 0.55, -s * 0.65, -s * 0.2, 0, -s);
+        p.endShape(p.CLOSE);
+        p.pop();
+      }
+
+      function drawSun(x, y, s) {
+        p.noStroke();
+        p.circle(x, y, s * 1.7);
+        p.stroke(SECONDARY);
+        p.strokeWeight(2);
+        for (let i = 0; i < 8; i++) {
+          let a = (i / 8) * p.TWO_PI;
+          p.line(
+            x + Math.cos(a) * s * 1.2, y + Math.sin(a) * s * 1.2,
+            x + Math.cos(a) * s * 1.9, y + Math.sin(a) * s * 1.9
+          );
+        }
+        p.noStroke();
+      }
+
+      function drawDrop(x, y, s) {
+        p.noStroke();
+        p.push();
+        p.translate(x, y);
+        p.beginShape();
+        p.vertex(0, -s * 1.3);
+        p.bezierVertex( s * 0.9, -s * 0.2,  s * 0.9,  s * 0.6, 0,  s);
+        p.bezierVertex(-s * 0.9,  s * 0.6, -s * 0.9, -s * 0.2, 0, -s * 1.3);
+        p.endShape(p.CLOSE);
+        p.pop();
+      }
+
+      // ──────────────────────────────────────────────────────────
+      // UTILITIES
+      // ──────────────────────────────────────────────────────────
+      function hit(b) {
+        return p.mouseX > b.x && p.mouseX < b.x + b.w &&
+               p.mouseY > b.y && p.mouseY < b.y + b.h;
+      }
+
+      function roundRectPath(ctx, x, y, w, h, r) {
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+    }); // end p5
+  </script>
+</body>
+</html>
